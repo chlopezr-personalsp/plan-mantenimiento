@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Plan de Mantenimiento — Calculadora APU parametrizable</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<style>
+  :root{--navy:#1F3864;--blue:#2E75B6;--lblue:#D6E4F0;--grey:#F2F2F2;--green:#2E7D32;--amber:#E08600;--red:#C0392B;--text:#222;--muted:#666}
+  *{box-sizing:border-box}
+  body{font-family:Arial,Helvetica,sans-serif;color:var(--text);margin:0;background:#fafbfc;line-height:1.45}
+  .wrap{max-width:1040px;margin:0 auto;padding:22px}
+  header.top{background:linear-gradient(135deg,var(--navy),var(--blue));color:#fff;padding:28px 22px;border-radius:0 0 14px 14px}
+  header.top h1{margin:0 0 6px;font-size:23px}header.top p{margin:0;opacity:.92;font-size:13.5px}
+  .card{background:#fff;border:1px solid #e2e6ea;border-radius:12px;padding:18px 22px;margin:15px 0;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+  h2{color:var(--navy);font-size:17px;margin:2px 0 4px;border-bottom:2px solid var(--lblue);padding-bottom:7px}
+  h2 .step{display:inline-block;background:var(--blue);color:#fff;border-radius:50%;width:23px;height:23px;text-align:center;line-height:23px;font-size:13px;margin-right:8px}
+  h3{color:var(--blue);font-size:14px;margin:14px 0 5px}
+  .hint{color:var(--muted);font-size:12.5px;margin:5px 0 11px}
+  label.fld{display:block;font-weight:bold;font-size:12px;margin:8px 0 3px;color:#333}
+  input,select{width:100%;padding:8px;border:1px solid #c8ccd0;border-radius:6px;font-size:13px;font-family:inherit}
+  .grid{display:grid;gap:9px 13px}.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:1fr 1fr 1fr}.g4{grid-template-columns:repeat(4,1fr)}
+  .unit{font-weight:normal;color:var(--muted);font-size:11px}
+  .btn{background:var(--blue);color:#fff;border:none;padding:12px 28px;font-size:15px;font-weight:bold;border-radius:9px;cursor:pointer;font-family:inherit}
+  .btn:hover{background:var(--navy)}.btn-ghost{background:#fff;color:var(--blue);border:2px solid var(--blue)}
+  .center{text-align:center}.muted{color:var(--muted);font-size:12px}.hidden{display:none}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
+  th,td{border:1px solid #dde2e7;padding:5px 7px;text-align:left}
+  th{background:var(--navy);color:#fff;font-size:11px}
+  td.num,th.num{text-align:right;white-space:nowrap}
+  tr.sys{background:var(--lblue);font-weight:bold}tr:nth-child(even):not(.sys){background:#fafbfc}
+  .kpi{display:flex;gap:13px;flex-wrap:wrap;margin:6px 0}
+  .kpibox{flex:1;min-width:165px;background:linear-gradient(135deg,var(--navy),var(--blue));color:#fff;border-radius:10px;padding:13px 15px}
+  .kpibox .n{font-size:23px;font-weight:bold}.kpibox .l{font-size:11.5px;opacity:.9}
+  .tag{display:inline-block;background:var(--grey);border:1px solid #d5d9dd;border-radius:10px;padding:0 7px;font-size:10.5px;color:#444}
+  .tagP{background:#FDEBD0;border-color:#f5cba7;color:#9c5b00}
+  .disc{background:#FFF4E5;border-left:5px solid var(--amber);padding:11px 15px;border-radius:0 8px 8px 0;font-size:12.5px;margin:8px 0}
+  .pill{display:inline-flex;align-items:center;gap:6px;border:2px solid #c8ccd0;border-radius:9px;padding:9px 14px;cursor:pointer;font-size:13.5px;font-weight:bold;margin-right:8px}
+  .pill input{width:auto;margin:0}.pill.on{border-color:var(--blue);background:var(--lblue);color:var(--navy)}
+  .row-part{display:grid;grid-template-columns:1.6fr .7fr 1fr;gap:10px;align-items:end;padding:7px 0;border-bottom:1px solid #eee}
+  .loaded{background:var(--grey);border-radius:8px;padding:8px 12px;margin:6px 0;font-size:13px;display:flex;justify-content:space-between}
+  footer{text-align:center;color:#94a0ad;font-size:11.5px;padding:22px 12px}
+  @media(max-width:760px){.g3,.g4{grid-template-columns:1fr 1fr}.row-part{grid-template-columns:1fr}}
+  @media(max-width:480px){.g2,.g3,.g4{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap" style="padding:0">
+  <h1>Calculadora de Plan de Mantenimiento</h1>
+  <p>Motor de APU parametrizable · Niveles puntual / parcial / general · Resultado en COP y SMMLV · Metodología MeDIPI</p>
+</div></header>
+
+<div class="wrap">
+
+  <div class="disc"><b>Importante — naturaleza del plan:</b> esta herramienta genera un plan de <b>carácter consolidado y de referencia</b>, NO un plan definitivo.
+  Los valores <b>dependen de las variables que usted digite y de los rendimientos de los APU</b>, por lo que ningún resultado es replicable de forma exacta.
+  Sirve como referencia para la planeación global del portafolio, pero <b>cada infraestructura debe revisarse individualmente</b>.</div>
+
+  <div class="card">
+    <h2><span class="step">1</span>Nivel del plan</h2>
+    <div class="hint">Puede generar cualquier nivel directamente, o consolidar niveles inferiores cargando sus archivos.</div>
+    <div id="niveles"></div>
+    <div id="modoBox" style="margin-top:10px"></div>
+    <label class="fld" style="margin-top:12px">Nombre / identificación del plan</label>
+    <input id="nombre" type="text" placeholder="Ej. IEO Santa Fe — Sede Principal  ·  Comuna 8  ·  Portafolio Cali 2026">
+  </div>
+
+  <div id="banner" class="disc hidden" style="border-color:var(--green);background:#EAF5EA"></div>
+
+  <!-- MODO DIRECTO -->
+  <div id="directo">
+    <div class="card">
+      <h2><span class="step">2</span>Tipo de infraestructura y precios base</h2>
+      <div class="grid g2">
+        <div><label class="fld">Tipo de infraestructura</label><select id="infra"></select></div>
+        <div><label class="fld">Intensidad de uso <span class="unit">(× frecuencia)</span></label><input id="intensidad" type="number" step="0.05" value="1.0"></div>
+      </div>
+      <div class="hint" style="margin-top:10px">Precios fáciles de diligenciar — alimentan internamente los APU. Defaults: estimados Cali 2026 (ajústelos).</div>
+      <div id="precios" class="grid g4"></div>
+      <div class="grid g4" style="margin-top:10px">
+        <div><label class="fld">Factor prestacional <span class="unit">(×)</span></label><input id="fp" type="number" step="0.05" value="1.60"></div>
+        <div><label class="fld">Días laborales/mes</label><input id="dias" type="number" value="24"></div>
+        <div><label class="fld">Herramienta menor <span class="unit">(% M.O.)</span></label><input id="herr" type="number" step="0.01" value="0.05"></div>
+        <div><label class="fld">AIU <span class="unit">(% directo)</span></label><input id="aiu" type="number" step="0.01" value="0.25"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2><span class="step">3</span>Cantidades del portafolio</h2>
+      <div class="hint">Input primario de la <b>encuesta inicial</b> (precargado si llegó desde ella). Si solo conoce el área, use el botón para estimar el resto y luego ajuste.</div>
+      <div style="margin-bottom:10px"><button class="btn btn-ghost" type="button" onclick="estimarCantidades()" style="padding:8px 16px;font-size:13px">↻ Estimar cantidades desde el área construida</button></div>
+      <div id="cantidades" class="grid g3"></div>
+    </div>
+
+    <div class="card">
+      <h2><span class="step">4</span>Elementos particulares</h2>
+      <div class="hint">Elementos con intervenciones e insumos propios. Indique cuántos hay; para contratos especializados, ajuste el valor anual por unidad.</div>
+      <div id="particulares"></div>
+    </div>
+  </div>
+
+  <!-- MODO CONSOLIDAR -->
+  <div id="consolidar" class="hidden">
+    <div class="card">
+      <h2><span class="step">2</span>Cargar planes de nivel inferior</h2>
+      <div class="hint">Suba los archivos Excel que esta herramienta generó en el nivel inferior (uno o varios). Se releen y se consolidan con subtotales por unidad.</div>
+      <input id="files" type="file" accept=".xlsx" multiple onchange="cargarArchivos(event)">
+      <div id="listaCargados" style="margin-top:12px"></div>
+      <div class="grid g3" style="margin-top:10px">
+        <div><label class="fld">SMMLV de referencia <span class="unit">($/mes)</span></label><input id="smmlvRef" type="number" value="1500000"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="center" style="margin:4px 0 16px">
+    <button class="btn" id="btnCalc" onclick="ejecutar()">Generar plan →</button>
+  </div>
+
+  <div id="results" class="hidden"></div>
+</div>
+
+<footer>Calculadora de APU — capa de recetas (fija) © metodología MeDIPI · capa de precios, cantidades y elementos = del usuario.
+Plan de presupuestación preliminar; los APU deben validarse con precios de mercado vigentes.</footer>
+
+<script>
+/* ============================================================================
+   CAPA FIJA — PROPIEDAD INTELECTUAL (editable: recetas, frecuencias)
+   ============================================================================ */
+const INFRAESTRUCTURAS = [
+  {id:"educativa",nombre:"Educativa",intensidad:1.0},
+  {id:"deportiva",nombre:"Deportiva / recreativa",intensidad:1.1},
+  {id:"hospitalaria",nombre:"Hospitalaria / salud",intensidad:1.5},
+  {id:"institucional",nombre:"Institucional / pública",intensidad:0.9},
+  {id:"oficinas",nombre:"Oficinas / administrativa",intensidad:0.8},
+];
+const INSUMOS = [
+  {key:"smmlv",label:"Salario mínimo (SMMLV)",unidad:"mes",precio:1500000},
+  {key:"cemento",label:"Cemento gris",unidad:"saco 50kg",precio:32000},
+  {key:"arena",label:"Arena",unidad:"m³",precio:75000},
+  {key:"grava",label:"Grava / agregado",unidad:"m³",precio:85000},
+  {key:"pintura_vinilo",label:"Pintura vinilo",unidad:"galón",precio:70000},
+  {key:"pintura_aceite",label:"Pintura aceite/esmalte",unidad:"galón",precio:95000},
+  {key:"pvc",label:"Tubería PVC",unidad:"ml",precio:12000},
+  {key:"acero",label:"Acero / perfilería",unidad:"kg",precio:6000},
+  {key:"teja",label:"Teja (cubierta)",unidad:"m²",precio:28000},
+  {key:"cable",label:"Cable eléctrico",unidad:"ml",precio:3500},
+  {key:"luminaria",label:"Luminaria LED",unidad:"und",precio:45000},
+  {key:"hipoclorito",label:"Hipoclorito / químicos",unidad:"kg",precio:12000},
+  {key:"desinfectante",label:"Desinfectante (tanques)",unidad:"L",precio:15000},
+  {key:"filtro_aire",label:"Filtro de aire (UAR)",unidad:"und",precio:120000},
+  {key:"repuesto",label:"Repuestos varios",unidad:"und",precio:150000},
+  {key:"kit_aseo",label:"Kit insumos de aseo",unidad:"und",precio:8000},
+];
+const ROLES = {ayudante:1.0,oficial:1.4,pintor:1.4,carpintero:1.5,especialista:1.8,maestro:2.2};
+
+// Cantidades del portafolio. ratio = factor para estimar a partir del área construida.
+const CANTIDADES = [
+  {key:"area_construida",label:"Área construida (m²)",def:5000,ratio:1},
+  {key:"area_muros",label:"Área de muros interiores (m²)",def:7500,ratio:1.5},
+  {key:"area_fachada",label:"Área de fachada (m²)",def:2500,ratio:0.5},
+  {key:"area_cubierta",label:"Área de cubierta (m²)",def:3500,ratio:0.7},
+  {key:"area_pisos",label:"Área de pisos/revestimientos (m²)",def:5000,ratio:1.0},
+  {key:"area_estructura",label:"Área de estructura metálica (m²)",def:1000,ratio:0.2},
+  {key:"area_zonas",label:"Área de zonas verdes/exteriores (m²)",def:2000,ratio:0.4},
+  {key:"area_canchas",label:"Área de canchas (m²)",def:500,ratio:0.1},
+  {key:"n_luminarias",label:"N° de luminarias",def:312,ratio:0.0625},
+  {key:"n_puntos_elec",label:"N° de puntos eléctricos",def:200,ratio:0.04},
+  {key:"n_tableros",label:"N° de tableros eléctricos",def:10,ratio:0.002},
+  {key:"n_sanitarios",label:"N° de aparatos sanitarios",def:62,ratio:0.0125},
+  {key:"n_puertas",label:"N° de puertas",def:83,ratio:0.0167},
+  {key:"n_ventanas",label:"N° de ventanas",def:125,ratio:0.025},
+  {key:"n_aires",label:"N° de aires acondicionados",def:12,ratio:0.0025},
+  {key:"n_extintores",label:"N° de extintores",def:16,ratio:0.0033},
+  {key:"n_gabinetes",label:"N° de gabinetes contra incendio",def:6,ratio:0.00125},
+  {key:"n_mobiliario",label:"N° de unidades de mobiliario/dotación",def:250,ratio:0.05},
+  {key:"ml_redes",label:"Long. redes hidráulicas (ml)",def:1500,ratio:0.3},
+  {key:"ml_alcantarillado",label:"Long. alcantarillado/colectores (ml)",def:500,ratio:0.1},
+  {key:"ml_canales",label:"Long. canales/bajantes (ml)",def:400,ratio:0.08},
+  {key:"ml_gas",label:"Long. red de gas (ml)",def:250,ratio:0.05},
+];
+
+// Actividades estándar (recetas). cant=campo de cantidad; mo={rol,h}; mat={ins,q}; frec=veces/año
+// desc = descripción técnica de la intervención (qué se contrata)
+const APU = [
+  {sis:"Recurrente",sub:"Aseo",act:"Aseo y limpieza general",desc:"Barrido, trapeado y desinfección de pisos, limpieza de superficies y mobiliario, recolección y disposición de residuos.",und:"m²",cant:"area_construida",frec:220,tipo:1,mo:[{rol:"ayudante",h:0.02}],mat:[{ins:"kit_aseo",q:0.004}]},
+  {sis:"Exteriores",sub:"Zonas verdes",act:"Corte de césped y poda",desc:"Corte de césped, poda de setos y árboles, y retiro de maleza en zonas verdes.",und:"m²",cant:"area_zonas",frec:4,tipo:1,mo:[{rol:"ayudante",h:0.04}],mat:[]},
+  {sis:"Exteriores",sub:"Urbanismo",act:"Limpieza de zonas exteriores y duras",desc:"Limpieza y orden de andenes, plazoletas, circulaciones y zonas duras exteriores.",und:"m²",cant:"area_zonas",frec:12,tipo:1,mo:[{rol:"ayudante",h:0.01}],mat:[]},
+  {sis:"Envolvente",sub:"Muros",act:"Pintura de muros interiores",desc:"Limpieza y preparación de superficie, resane menor y aplicación de dos manos de pintura vinilo.",und:"m²",cant:"area_muros",frec:0.5,tipo:2,mo:[{rol:"oficial",h:0.10},{rol:"ayudante",h:0.10}],mat:[{ins:"pintura_vinilo",q:0.085}]},
+  {sis:"Envolvente",sub:"Muros",act:"Resane de fisuras",desc:"Apertura y limpieza de fisuras, aplicación de mortero de reparación y afinado de la superficie.",und:"m²",cant:"area_muros",frec:1,tipo:2,mo:[{rol:"oficial",h:0.25},{rol:"ayudante",h:0.25}],mat:[{ins:"cemento",q:0.05},{ins:"arena",q:0.01}]},
+  {sis:"Envolvente",sub:"Fachada",act:"Pintura de fachada",desc:"Limpieza de fachada, resane y aplicación de pintura de exteriores.",und:"m²",cant:"area_fachada",frec:0.33,tipo:2,mo:[{rol:"pintor",h:0.12},{rol:"ayudante",h:0.12}],mat:[{ins:"pintura_aceite",q:0.05}]},
+  {sis:"Envolvente",sub:"Acabados",act:"Limpieza de revestimientos y enchapes",desc:"Limpieza de pisos, enchapes y revestimientos cerámicos.",und:"m²",cant:"area_pisos",frec:4,tipo:1,mo:[{rol:"ayudante",h:0.01}],mat:[]},
+  {sis:"Envolvente",sub:"Acabados",act:"Reposición de revestimientos",desc:"Retiro y reposición de piezas de enchape o revestimiento en mal estado.",und:"m²",cant:"area_pisos",frec:1,tipo:2,mo:[{rol:"oficial",h:0.10}],mat:[{ins:"cemento",q:0.03}]},
+  {sis:"Envolvente",sub:"Cubierta",act:"Impermeabilización de cubierta",desc:"Limpieza de cubierta, aplicación de pintura/manto impermeabilizante y sellado de juntas.",und:"m²",cant:"area_cubierta",frec:0.5,tipo:2,mo:[{rol:"oficial",h:0.12},{rol:"ayudante",h:0.12}],mat:[{ins:"pintura_aceite",q:0.05}]},
+  {sis:"Envolvente",sub:"Cubierta",act:"Limpieza de cubierta",desc:"Limpieza de cubierta, retiro de hojas y desobstrucción de drenajes y canales.",und:"m²",cant:"area_cubierta",frec:12,tipo:1,mo:[{rol:"ayudante",h:0.02}],mat:[]},
+  {sis:"Envolvente",sub:"Cubierta",act:"Reposición de tejas",desc:"Retiro de tejas en mal estado, suministro e instalación de tejas nuevas y sellado.",und:"m²",cant:"area_cubierta",frec:0.33,tipo:2,mo:[{rol:"oficial",h:0.15},{rol:"ayudante",h:0.15}],mat:[{ins:"teja",q:1.05}]},
+  {sis:"Envolvente",sub:"Carpintería",act:"Mant. de puertas y carpintería",desc:"Ajuste de bisagras y cerraduras, lubricación y reparación menor de puertas.",und:"und",cant:"n_puertas",frec:2,tipo:1,mo:[{rol:"carpintero",h:0.5}],mat:[]},
+  {sis:"Envolvente",sub:"Carpintería",act:"Mant. de ventanería",desc:"Revisión y ajuste de ventanas, sellos, vidrios y herrajes.",und:"und",cant:"n_ventanas",frec:2,tipo:1,mo:[{rol:"carpintero",h:0.4}],mat:[]},
+  {sis:"Electricidad",sub:"Distribución",act:"Inspección de instalación eléctrica",desc:"Inspección de puntos y salidas eléctricas, ajuste de conexiones y pruebas de continuidad.",und:"und",cant:"n_puntos_elec",frec:12,tipo:2,mo:[{rol:"especialista",h:0.05}],mat:[]},
+  {sis:"Electricidad",sub:"Protección",act:"Mant. de tableros eléctricos",desc:"Limpieza de tableros, reapriete de bornes y prueba de protecciones.",und:"und",cant:"n_tableros",frec:2,tipo:2,mo:[{rol:"especialista",h:1.0}],mat:[]},
+  {sis:"Electricidad",sub:"Iluminación",act:"Limpieza y comprobación de luminarias",desc:"Limpieza de luminarias y comprobación del nivel de iluminación.",und:"und",cant:"n_luminarias",frec:4,tipo:1,mo:[{rol:"ayudante",h:0.10}],mat:[]},
+  {sis:"Electricidad",sub:"Iluminación",act:"Reposición de luminarias",desc:"Reposición de luminarias LED y elementos averiados del circuito de iluminación.",und:"und",cant:"n_luminarias",frec:0.5,tipo:2,mo:[{rol:"especialista",h:0.5}],mat:[{ins:"luminaria",q:1},{ins:"cable",q:2}]},
+  {sis:"Hidrosanitario",sub:"Hidráulicas",act:"Inspección de redes hidráulicas",desc:"Inspección de redes hidráulicas, detección de fugas y remoción de sedimentos.",und:"ml",cant:"ml_redes",frec:12,tipo:2,mo:[{rol:"especialista",h:0.04}],mat:[{ins:"pvc",q:0.02}]},
+  {sis:"Hidrosanitario",sub:"Sanitarias",act:"Limpieza de alcantarillado y colectores",desc:"Limpieza de colectores, cajas de inspección y red de alcantarillado.",und:"ml",cant:"ml_alcantarillado",frec:2,tipo:1,mo:[{rol:"ayudante",h:0.10}],mat:[]},
+  {sis:"Aguas lluvias",sub:"Evacuación",act:"Limpieza de canales y bajantes",desc:"Retiro de sedimentos y obstrucciones en canales y bajantes de aguas lluvias.",und:"ml",cant:"ml_canales",frec:2,tipo:1,mo:[{rol:"ayudante",h:0.10}],mat:[]},
+  {sis:"Hidrosanitario",sub:"Aparatos",act:"Mant. de aparatos sanitarios",desc:"Revisión y ajuste de aparatos sanitarios, cambio de accesorios y limpieza de desagües.",und:"und",cant:"n_sanitarios",frec:2,tipo:1,mo:[{rol:"oficial",h:0.5}],mat:[]},
+  {sis:"Gas natural",sub:"Red",act:"Inspección y prueba de red de gas",desc:"Inspección de red de gas y prueba de hermeticidad con agua jabonosa.",und:"ml",cant:"ml_gas",frec:2,tipo:2,mo:[{rol:"especialista",h:0.05}],mat:[]},
+  {sis:"Climatización",sub:"Equipos",act:"Mant. de aires acondicionados",desc:"Limpieza de filtros y serpentines, recarga de refrigerante y revisión de equipos de aire acondicionado.",und:"und",cant:"n_aires",frec:3,tipo:2,mo:[{rol:"especialista",h:1.5}],mat:[{ins:"filtro_aire",q:1}]},
+  {sis:"Telecomunicaciones",sub:"Red",act:"Inspección de telecomunicaciones",desc:"Inspección y limpieza del cableado estructurado y equipos de telecomunicaciones.",und:"und",cant:"n_puntos_elec",frec:1,tipo:2,mo:[{rol:"especialista",h:0.05}],mat:[]},
+  {sis:"Seguridad humana",sub:"Emergencia",act:"Inspección de extintores",desc:"Inspección de carga, presión y vigencia de extintores; recarga cuando se requiera.",und:"und",cant:"n_extintores",frec:4,tipo:2,mo:[{rol:"especialista",h:0.2}],mat:[]},
+  {sis:"Seguridad humana",sub:"Emergencia",act:"Inspección de gabinetes contra incendio",desc:"Inspección de gabinetes, mangueras, válvulas y conexiones de la red contra incendio.",und:"und",cant:"n_gabinetes",frec:4,tipo:2,mo:[{rol:"especialista",h:0.5}],mat:[]},
+  {sis:"Estructural",sub:"Edificación",act:"Inspección estructural",desc:"Inspección visual de elementos estructurales: cimentación, vigas, columnas y cubierta.",und:"m²",cant:"area_construida",frec:1,tipo:2,mo:[{rol:"especialista",h:0.008}],mat:[]},
+  {sis:"Estructural",sub:"Metálica",act:"Pintura anticorrosiva estructura metálica",desc:"Limpieza, preparación y aplicación de pintura anticorrosiva en estructura metálica.",und:"m²",cant:"area_estructura",frec:0.2,tipo:2,mo:[{rol:"pintor",h:0.15},{rol:"ayudante",h:0.15}],mat:[{ins:"pintura_aceite",q:0.06}]},
+  {sis:"Deportivos",sub:"Cancha",act:"Mant. de cancha sintética",desc:"Cepillado, descompactación, relleno de caucho y limpieza de la superficie sintética.",und:"m²",cant:"area_canchas",frec:4,tipo:1,mo:[{rol:"ayudante",h:0.03}],mat:[]},
+  {sis:"Mobiliario",sub:"Dotación",act:"Mant. de mobiliario y dotación",desc:"Revisión, ajuste y reparación menor de mobiliario, pupitres y dotación.",und:"und",cant:"n_mobiliario",frec:4,tipo:1,mo:[{rol:"oficial",h:0.15}],mat:[]},
+];
+
+// Elementos particulares (por cantidad). modelo: 'receta' (mo/mat/frec) o 'contrato' (valorAnual editable)
+const PARTICULARES = [
+  {key:"uar",label:"UAR — Unidad de Almacenamiento de Residuos",sis:"Residuos",sub:"Almacenamiento",tipo:1,modelo:"receta",und:"limpieza",frec:52,desc:"Lavado y desinfección de la unidad de almacenamiento de residuos, control de vectores y manejo de lixiviados.",mo:[{rol:"ayudante",h:1.0},{rol:"oficial",h:0.5}],mat:[{ins:"desinfectante",q:2}]},
+  {key:"piscina",label:"Piscinas",sis:"Deportivos",sub:"Piscina",tipo:1,modelo:"receta",und:"día",frec:220,desc:"Medición y control de pH/cloro, dosificación de químicos, cepillado, aspirado y limpieza de la piscina.",mo:[{rol:"oficial",h:1.0}],mat:[{ins:"hipoclorito",q:2}]},
+  {key:"tanque",label:"Tanques de almacenamiento",sis:"Hidráulico",sub:"Almacenamiento",tipo:1,modelo:"receta",und:"limpieza",frec:2,desc:"Vaciado, lavado y desinfección de tanques de agua, y verificación de tapas y accesorios.",mo:[{rol:"oficial",h:4}],mat:[{ins:"desinfectante",q:5}]},
+  {key:"bomba",label:"Equipos de presión / bombas",sis:"Hidráulico",sub:"Bombeo",tipo:2,modelo:"receta",und:"servicio",frec:4,desc:"Revisión de motobombas y equipos de presión, lubricación, ajuste y cambio de repuestos menores.",mo:[{rol:"especialista",h:2}],mat:[{ins:"repuesto",q:0.5}]},
+  {key:"polo_tierra",label:"Polo a tierra",sis:"Electricidad",sub:"Protección",tipo:2,modelo:"receta",und:"medición",frec:1,desc:"Medición de resistencia de puesta a tierra, inspección de conexiones y verificación RETIE.",mo:[{rol:"especialista",h:2}],mat:[]},
+  {key:"red_incendio",label:"Red contra incendio",sis:"Seguridad humana",sub:"Contra incendio",tipo:2,modelo:"receta",und:"inspección",frec:2,desc:"Inspección de gabinetes, mangueras y extintores, y pruebas de presión de la red contra incendio.",mo:[{rol:"especialista",h:3}],mat:[]},
+  {key:"servidores",label:"Servidores / centro de cómputo",sis:"Telecomunicaciones",sub:"Datacenter",tipo:2,modelo:"contrato",valorAnual:6000000,desc:"Mantenimiento preventivo de servidores y centro de cómputo: limpieza, revisión de UPS, respaldos y climatización (contrato especializado)."},
+  {key:"ascensor",label:"Elevadores / ascensores",sis:"Seguridad humana",sub:"Transporte",tipo:2,modelo:"contrato",valorAnual:8000000,desc:"Mantenimiento preventivo de ascensores por empresa especializada (contrato anual / bolsa de servicio)."},
+  {key:"planta",label:"Plantas eléctricas / generadores",sis:"Electricidad",sub:"Emergencia",tipo:2,modelo:"contrato",valorAnual:3000000,desc:"Mantenimiento de planta eléctrica/generador: cambio de aceite y filtros, prueba de transferencia y carga."},
+];
+
+// ---- Contenido del DOCUMENTO CONTEXTUAL (capa fija, editable) ----
+const DEFINICIONES = [
+  ["Mantenimiento recurrente","Trabajos rutinarios de limpieza, aseo y orden ejecutados periódicamente a intervalos regulares, para que las instalaciones se encuentren continuamente operativas."],
+  ["Mantenimiento predictivo","Acciones de medición periódica y seguimiento constante para detectar fallas o defectos —especialmente en equipos, instalaciones y maquinaria— y prevenir la interrupción de los servicios."],
+  ["Mantenimiento preventivo","Acciones planificadas, periódicas y programadas de conservación de las condiciones físicas de la infraestructura, para prevenir o retrasar su deterioro prematuro y alargar su vida útil."],
+  ["Mantenimiento correctivo","Acciones para renovar, recuperar, reparar o restaurar daños ocasionados por el uso, la falta de mantenimiento o el desgaste. Requiere inversiones mayores y mano de obra especializada (excluido del alcance de este plan)."],
+];
+const SISTEMA_DESC = {
+  "Recurrente":"Trabajos rutinarios de limpieza, aseo y orden de los espacios.",
+  "Exteriores":"Zonas verdes, andenes, circulaciones y urbanismo del predio.",
+  "Envolvente":"Muros, fachadas, cubiertas, carpintería y acabados que cierran y protegen la edificación.",
+  "Electricidad":"Distribución, protección e iluminación del sistema eléctrico.",
+  "Hidrosanitario":"Redes hidráulicas, sanitarias y aparatos.",
+  "Hidráulico":"Bombeo, tanques y equipos de presión.",
+  "Aguas lluvias":"Canales, bajantes y evacuación de aguas pluviales.",
+  "Gas natural":"Red e instalaciones de gas.",
+  "Climatización":"Equipos de aire acondicionado y ventilación.",
+  "Telecomunicaciones":"Cableado estructurado y equipos de comunicaciones.",
+  "Seguridad humana":"Equipos de emergencia, contra incendio y seguridad.",
+  "Estructural":"Cimentación y elementos estructurales de la edificación.",
+  "Deportivos":"Canchas y equipamientos deportivos.",
+  "Mobiliario":"Mobiliario y dotación.",
+  "Residuos":"Unidad de almacenamiento de residuos.",
+};
+const EXCLUSIONES = "El presente plan se enmarca en mantenimiento recurrente, predictivo y preventivo. NO incluye reparaciones locativas mayores, adecuaciones, ampliaciones ni mantenimiento correctivo de gran escala (obras de mejoramiento como reposición total de cubiertas o intervenciones estructurales), las cuales deben gestionarse como proyectos independientes.";
+const COMPETENCIAS = "La gestión del mantenimiento del portafolio distingue dos responsables. <b>Tipo 1 — Administración de la unidad/sede:</b> actividades de baja complejidad (aseo, limpieza, mantenimiento menor) a cargo del administrador directo de la infraestructura. <b>Tipo 2 — Entidad responsable del portafolio:</b> actividades especializadas (eléctricas, estructurales, contratos de equipos) que la entidad gestiona mediante contratación. La modalidad puede ser bolsa de servicio (para equipos complejos como elevadores o plantas), contrato por paquete de unidades, o contrato individual, según la naturaleza y el costo de las intervenciones.";
+const OBSERVACIONES = [
+  "Este plan es de carácter CONSOLIDADO y de REFERENCIA; no constituye un plan definitivo.",
+  "Los valores dependen de las variables digitadas (precios, AIU, cantidades) y de los rendimientos de los APU.",
+  "Sirve como referencia para la planeación global del portafolio; cada infraestructura debe revisarse individualmente.",
+  "Los APU deben validarse con análisis de precios unitarios y valores de mercado vigentes.",
+  "Valores expresados en COP y en SMMLV (salarios mínimos mensuales legales vigentes).",
+];
+
+/* ============================================================================ ESTADO ============================================================================ */
+let NIVEL="puntual", MODO="directo", CARGADOS=[];
+
+/* ============================================================================ INIT UI ============================================================================ */
+function initForm(){
+  document.getElementById("niveles").innerHTML =
+    [["puntual","1 · Puntual (una infraestructura)"],["parcial","2 · Parcial (un subgrupo)"],["general","3 · General (portafolio)"]]
+    .map(([v,t])=>`<label class="pill" id="niv_${v}" onclick="setNivel('${v}')"><input type="radio" name="niv" ${v==='puntual'?'checked':''}> ${t}</label>`).join("");
+  document.getElementById("infra").innerHTML = INFRAESTRUCTURAS.map(i=>`<option value="${i.id}">${i.nombre}</option>`).join("");
+  document.getElementById("infra").onchange = syncIntensidad; syncIntensidad();
+  document.getElementById("precios").innerHTML = INSUMOS.map(i=>`<div><label class="fld">${i.label} <span class="unit">($/${i.unidad})</span></label><input id="ins_${i.key}" type="number" value="${i.precio}"></div>`).join("");
+  document.getElementById("cantidades").innerHTML = CANTIDADES.map(c=>`<div><label class="fld">${c.label}</label><input id="cant_${c.key}" type="number" value="${c.def}"></div>`).join("");
+  document.getElementById("particulares").innerHTML = PARTICULARES.map(p=>`
+    <div class="row-part">
+      <div><b style="font-size:13px">${p.label}</b> <span class="tag">${p.sis}</span> <span class="tag tagP">Tipo ${p.tipo}</span><div class="muted">${p.modelo==='contrato'?'Contrato especializado (valor anual)':'Receta APU · '+p.frec+' /año'}</div></div>
+      <div><label class="fld">Cantidad</label><input id="part_${p.key}" type="number" min="0" value="0"></div>
+      <div>${p.modelo==='contrato'?`<label class="fld">Valor anual/unidad</label><input id="val_${p.key}" type="number" value="${p.valorAnual}">`:'<span class="muted">Calculado por APU</span>'}</div>
+    </div>`).join("");
+  setNivel("puntual"); cargarDesdeEncuesta();
+}
+function setNivel(n){ NIVEL=n;
+  ["puntual","parcial","general"].forEach(v=>document.getElementById("niv_"+v).classList.toggle("on",v===n));
+  const mb=document.getElementById("modoBox");
+  if(n==="puntual"){ MODO="directo"; mb.innerHTML=""; }
+  else{ mb.innerHTML=`<label class="fld">Modo</label>
+    <label class="pill" id="mod_directo" onclick="setModo('directo')"><input type="radio" name="mod" ${MODO==='directo'?'checked':''}> Directo (digitar cantidades)</label>
+    <label class="pill" id="mod_consolidar" onclick="setModo('consolidar')"><input type="radio" name="mod" ${MODO==='consolidar'?'checked':''}> Consolidar (cargar inferiores)</label>`;
+    setModo(MODO);
+  }
+  updateUI();
+}
+function setModo(m){ MODO=m;
+  ["directo","consolidar"].forEach(v=>{const e=document.getElementById("mod_"+v); if(e) e.classList.toggle("on",v===m);});
+  updateUI();
+}
+function updateUI(){
+  const dir = MODO==="directo";
+  document.getElementById("directo").classList.toggle("hidden",!dir);
+  document.getElementById("consolidar").classList.toggle("hidden",dir);
+  document.getElementById("btnCalc").textContent = dir ? "Generar plan →" : "Consolidar →";
+}
+function syncIntensidad(){ const i=INFRAESTRUCTURAS.find(x=>x.id===document.getElementById("infra").value); document.getElementById("intensidad").value=i?i.intensidad:1.0; }
+function estimarCantidades(){
+  const base=parseFloat(document.getElementById("cant_area_construida").value)||0;
+  if(base<=0){ alert("Ingrese primero el Área construida (m²) para estimar el resto."); return; }
+  CANTIDADES.forEach(c=>{ if(c.key==="area_construida") return; const e=document.getElementById("cant_"+c.key); if(e) e.value=Math.round(base*c.ratio); });
+}
+function cargarDesdeEncuesta(){
+  let data=null;
+  try{ const p=new URLSearchParams(location.search);
+    if(p.get("infra")||p.get("area_construida")) data=Object.fromEntries(p.entries());
+    if(!data){ const s=localStorage.getItem("impi_portafolio"); if(s) data=JSON.parse(s); }
+  }catch(e){}
+  if(!data) return;
+  if(data.infra && document.getElementById("infra").querySelector(`option[value="${data.infra}"]`)){ document.getElementById("infra").value=data.infra; syncIntensidad(); }
+  // Si la encuesta trae el área, estima todas las cantidades a partir de ella…
+  if(data.area_construida){ document.getElementById("cant_area_construida").value=data.area_construida; estimarCantidades(); }
+  // …y luego sobrescribe con cualquier cantidad específica que sí haya enviado la encuesta.
+  CANTIDADES.forEach(c=>{ if(data[c.key]!=null && document.getElementById("cant_"+c.key)) document.getElementById("cant_"+c.key).value=data[c.key]; });
+  const b=document.getElementById("banner"); b.classList.remove("hidden");
+  b.innerHTML="✓ Datos del portafolio precargados desde la encuesta inicial"+(data.area_construida?" (cantidades estimadas a partir del área).":". ")+" Puede ajustarlos abajo.";
+}
+
+/* ============================================================================ MOTOR ============================================================================ */
+function precioInsumo(k){ const e=document.getElementById("ins_"+k); return e?parseFloat(e.value)||0:0; }
+function jornalRol(rol){ const s=precioInsumo("smmlv"),fp=parseFloat(document.getElementById("fp").value)||1.6,d=parseFloat(document.getElementById("dias").value)||24; return (s*ROLES[rol]*fp/d)/8; }
+function apuUnitario(rec){
+  let mo=0,mat=0;
+  (rec.mo||[]).forEach(x=>mo+=x.h*jornalRol(x.rol));
+  (rec.mat||[]).forEach(x=>mat+=x.q*precioInsumo(x.ins));
+  const herr=mo*(parseFloat(document.getElementById("herr").value)||0), directo=mo+mat+herr;
+  return directo*(1+(parseFloat(document.getElementById("aiu").value)||0));
+}
+function fmt(n){ return "$"+Math.round(n).toLocaleString("es-CO"); }
+function fmtN(n,d=1){ return (n||0).toLocaleString("es-CO",{minimumFractionDigits:d,maximumFractionDigits:d}); }
+
+/* ============================================================================ EJECUTAR / NUEVO ============================================================================ */
+function ejecutar(){ if(MODO==="directo") calcularDirecto(); else consolidar(); }
+function nuevoPlan(){
+  const r=document.getElementById("results"); r.classList.add("hidden"); r.innerHTML="";
+  document.getElementById("nombre").value="";
+  PARTICULARES.forEach(p=>{ const e=document.getElementById("part_"+p.key); if(e) e.value=0; });
+  CANTIDADES.forEach(c=>{ const e=document.getElementById("cant_"+c.key); if(e) e.value=c.def; });
+  CARGADOS=[]; const fi=document.getElementById("files"); if(fi) fi.value=""; pintarCargados();
+  window._plan=null;
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+
+function calcularDirecto(){
+  const nombre=document.getElementById("nombre").value.trim()||"(sin nombre)";
+  const intensidad=parseFloat(document.getElementById("intensidad").value)||1.0;
+  const smmlv=precioInsumo("smmlv")||1;
+  const infra=document.getElementById("infra").value;
+  const filas=[]; let total=0;
+  APU.forEach(a=>{
+    const cant=parseFloat((document.getElementById("cant_"+a.cant)||{}).value)||0; if(cant<=0) return;
+    const apu=apuUnitario(a), frec=a.frec*intensidad, anual=apu*cant*frec; total+=anual;
+    filas.push({sis:a.sis,sub:a.sub,act:a.act,desc:a.desc,tipo:a.tipo,und:a.und,cant,apu,frec,anual,part:false});
+  });
+  PARTICULARES.forEach(p=>{
+    const n=parseFloat((document.getElementById("part_"+p.key)||{}).value)||0; if(n<=0) return;
+    let apu,frec,anual;
+    if(p.modelo==="contrato"){ apu=parseFloat((document.getElementById("val_"+p.key)||{}).value)||p.valorAnual; frec=1; anual=apu*n; }
+    else { apu=apuUnitario(p); frec=p.frec*intensidad; anual=apu*n*frec; }
+    total+=anual;
+    filas.push({sis:p.sis,sub:p.sub,act:p.label,desc:p.desc,tipo:p.tipo,und:p.und||"und",cant:n,apu,frec,anual,part:true});
+  });
+  render({nivel:NIVEL,nombre,infra,filas,total,smmlv,unidades:null});
+}
+
+/* ============================================================================ CONSOLIDAR ============================================================================ */
+function cargarArchivos(ev){
+  const files=[...ev.target.files]; CARGADOS=[];
+  let pend=files.length; if(!pend){ pintarCargados(); return; }
+  files.forEach(file=>{
+    const fr=new FileReader();
+    fr.onload=e=>{
+      try{
+        const wb=XLSX.read(new Uint8Array(e.target.result),{type:"array"});
+        const ws=wb.Sheets["DATOS"];
+        if(!ws) throw new Error("sin hoja DATOS");
+        const rows=XLSX.utils.sheet_to_json(ws,{header:1}).slice(1).filter(r=>r.length);
+        // columnas DATOS: NOMBRE,NIVEL,SISTEMA,SUBSISTEMA,ACTIVIDAD,DESCRIPCION,TIPO,UNIDAD,CANTIDAD,APU,FRECUENCIA,VALOR_ANUAL
+        let total=0; const det=rows.map(r=>{ const v=+r[11]||0; total+=v;
+          return {sis:r[2],sub:r[3]||"",act:r[4],desc:r[5]||"",tipo:+r[6]||2,und:r[7]||"",cant:+r[8]||0,frec:+r[10]||0,anual:v,part:false}; });
+        CARGADOS.push({archivo:file.name,nombre:rows[0]?rows[0][0]:file.name,nivel:rows[0]?rows[0][1]:"",det,total});
+      }catch(err){ CARGADOS.push({archivo:file.name,error:err.message}); }
+      if(--pend===0) pintarCargados();
+    };
+    fr.readAsArrayBuffer(file);
+  });
+}
+function pintarCargados(){
+  const c=document.getElementById("listaCargados");
+  if(!CARGADOS.length){ c.innerHTML='<div class="muted">Aún no hay archivos cargados.</div>'; return; }
+  c.innerHTML=CARGADOS.map(u=>u.error
+    ? `<div class="loaded" style="border-left:4px solid var(--red)"><span>⚠ ${u.archivo}: ${u.error}</span></div>`
+    : `<div class="loaded"><span><b>${u.nombre}</b> <span class="tag">${u.nivel}</span></span><span>${fmt(u.total)}</span></div>`).join("");
+}
+function consolidar(){
+  const validos=CARGADOS.filter(u=>!u.error);
+  if(!validos.length){ alert("Cargue al menos un archivo Excel válido generado por esta herramienta."); return; }
+  const nombre=document.getElementById("nombre").value.trim()||"(consolidado)";
+  const smmlv=parseFloat(document.getElementById("smmlvRef").value)||1500000;
+  // agregar por ACTIVIDAD (misma estructura del individual): suma cantidades y valores
+  const map={}; let total=0;
+  validos.forEach(u=>u.det.forEach(d=>{
+    const k=[d.sis,d.act,d.tipo,d.und].join("||");
+    if(!map[k]) map[k]={sis:d.sis,sub:d.sub,act:d.act,desc:d.desc,tipo:d.tipo,und:d.und,cant:0,anual:0,frecW:0};
+    const m=map[k]; m.cant+=(+d.cant||0); m.anual+=(+d.anual||0); m.frecW+=(+d.frec||0)*(+d.cant||0); total+=(+d.anual||0);
+  }));
+  const filas=Object.values(map).map(m=>({
+    sis:m.sis,sub:m.sub,act:m.act,desc:m.desc,tipo:m.tipo,und:m.und,
+    cant:m.cant, apu:(m.cant>0? m.anual/m.cant : ""),
+    frec:(m.cant>0? m.frecW/m.cant : ""), anual:m.anual, part:false
+  }));
+  const unidades=validos.map(u=>({nombre:u.nombre,total:u.total}));
+  render({nivel:NIVEL,nombre,infra:"varios",filas,total,smmlv,unidades});
+}
+
+/* ============================================================================ RENDER ============================================================================ */
+function render(plan){
+  const {filas,total,smmlv,unidades}=plan;
+  const tipo1=filas.filter(f=>f.tipo===1).reduce((s,f)=>s+f.anual,0), tipo2=total-tipo1;
+  const sis={}; filas.forEach(f=>sis[f.sis]=(sis[f.sis]||0)+f.anual);
+  const ord=[...filas].sort((a,b)=> a.sis===b.sis? b.anual-a.anual : (sis[b.sis]-sis[a.sis]));
+  let det="",cur=null;
+  ord.forEach(f=>{
+    if(f.sis!==cur){ cur=f.sis; det+=`<tr class="sys"><td colspan="6">${f.sis} — ${fmt(sis[f.sis])} <span class="muted">(${(sis[f.sis]/total*100).toFixed(1)}%)</span></td></tr>`; }
+    det+=`<tr><td><b>${f.act}</b> <span class="tag ${f.part?'tagP':''}">Tipo ${f.tipo}</span><div class="muted" style="font-weight:normal;margin-top:2px">${f.desc||""}</div></td>
+      <td class="num">${f.cant!==""?fmtN(f.cant,0)+" "+f.und:"—"}</td>
+      <td class="num">${f.apu!==""?fmt(f.apu):"—"}</td>
+      <td class="num">${f.frec!==""?fmtN(f.frec,2):"—"}</td>
+      <td class="num">${fmt(f.anual)}</td><td class="num">${fmtN(f.anual/smmlv,1)}</td></tr>`;
+  });
+  let bloqueUnidades="";
+  if(unidades){ bloqueUnidades=`<div class="card"><h2>Subtotales por unidad consolidada</h2><table><thead><tr><th>Unidad</th><th class="num">Valor anual</th><th class="num">SMMLV</th></tr></thead><tbody>`+
+    unidades.map(u=>`<tr><td>${u.nombre}</td><td class="num">${fmt(u.total)}</td><td class="num">${fmtN(u.total/smmlv,1)}</td></tr>`).join("")+
+    `</tbody></table></div>`; }
+  window._plan=plan;
+  document.getElementById("results").classList.remove("hidden");
+  document.getElementById("results").innerHTML=`
+    <div class="card">
+      <h2>Plan ${plan.nivel} — ${plan.nombre}</h2>
+      <div class="kpi">
+        <div class="kpibox"><div class="n">${fmt(total)}</div><div class="l">Total anual (COP)</div></div>
+        <div class="kpibox"><div class="n">${fmtN(total/smmlv,0)}</div><div class="l">Total anual (SMMLV)</div></div>
+        <div class="kpibox" style="background:linear-gradient(135deg,#1e6b2e,#3a9d4a)"><div class="n">${fmt(tipo1)}</div><div class="l">Tipo 1 — Administración sede</div></div>
+        <div class="kpibox" style="background:linear-gradient(135deg,#8a5a00,#c98a00)"><div class="n">${fmt(tipo2)}</div><div class="l">Tipo 2 — Entidad</div></div>
+      </div>
+    </div>
+    ${bloqueUnidades}
+    <div class="card"><h2>Detalle por sistema</h2>
+      <table><thead><tr><th>Actividad / descripción de la intervención</th><th class="num">Cantidad</th><th class="num">APU unit.</th><th class="num">Frec.<br><span class="unit">veces/año</span></th><th class="num">Valor anual</th><th class="num">SMMLV</th></tr></thead>
+      <tbody>${det}</tbody>
+      <tfoot><tr class="sys"><td>TOTAL</td><td></td><td></td><td></td><td class="num">${fmt(total)}</td><td class="num">${fmtN(total/smmlv,1)}</td></tr></tfoot></table>
+    </div>
+    <div class="disc">Recuerde: plan de <b>carácter consolidado y referencial</b>, no definitivo. Cada infraestructura debe revisarse individualmente.</div>
+    <div class="card center"><button class="btn" onclick="exportExcel()">⬇ Descargar plan en Excel</button>
+      <button class="btn" onclick="exportDoc()" style="background:#1e6b2e">📄 Documento contextual (Word)</button>
+      <button class="btn btn-ghost" onclick="nuevoPlan()">+ Generar nuevo plan</button></div>`;
+  window.scrollTo({top:document.getElementById("results").offsetTop-10,behavior:"smooth"});
+}
+
+/* ============================================================================ EXPORT EXCEL (formateado) ============================================================================ */
+function exportExcel(){
+  const p=window._plan, {filas,total,smmlv,unidades}=p;
+  const tipo1=filas.filter(f=>f.tipo===1).reduce((s,f)=>s+f.anual,0), tipo2=total-tipo1;
+  const NAVY={rgb:"1F3864"}, WHITE={rgb:"FFFFFF"}, GRY={rgb:"BFBFBF"}, LB={rgb:"D6E4F0"};
+  const B={style:"thin",color:GRY}, bord={top:B,bottom:B,left:B,right:B};
+  const money='"$"#,##0', dec='#,##0.0', cnt='#,##0', freqFmt='#,##0.##';
+  const th={fill:{fgColor:NAVY},font:{color:WHITE,bold:true,sz:10},border:bord,alignment:{horizontal:"center",wrapText:true}};
+  const sysRow={fill:{fgColor:LB},font:{bold:true,sz:10},border:bord};
+  const cell={border:bord,font:{sz:10}}, cellNum={border:bord,font:{sz:10},alignment:{horizontal:"right"}};
+  const titleSt={font:{bold:true,sz:16,color:NAVY}};
+  const wb=XLSX.utils.book_new();
+
+  // ---- Hoja PLAN ----
+  const A=[];
+  A.push(["PLAN DE MANTENIMIENTO DE INFRAESTRUCTURA"]);
+  A.push([`Nivel: ${p.nivel.toUpperCase()}   ·   ${p.nombre}`]);
+  A.push([`Fecha: ${new Date().toLocaleDateString("es-CO")}`]);
+  A.push([]);
+  A.push(["NOTA: Plan de carácter consolidado y de referencia, NO definitivo. Los valores dependen de las variables digitadas y de los rendimientos APU; cada infraestructura debe revisarse individualmente."]);
+  A.push([]);
+  A.push(["Total anual (COP)", total, "Total anual (SMMLV)", total/smmlv]);
+  A.push(["Tipo 1 — Administración sede", tipo1, "Tipo 2 — Entidad", tipo2]);
+  A.push([]);
+  const hdrRow=A.length;
+  A.push(["Sistema","Actividad","Descripción de la intervención","Tipo","Unidad","Cantidad","APU unitario","Frecuencia (veces/año)","Valor anual","SMMLV"]);
+  const sisTot={}; filas.forEach(f=>sisTot[f.sis]=(sisTot[f.sis]||0)+f.anual);
+  const ord=[...filas].sort((a,b)=> a.sis===b.sis? b.anual-a.anual : (sisTot[b.sis]-sisTot[a.sis]));
+  const dataStart=A.length;
+  ord.forEach(f=>A.push([f.sis,f.act,f.desc||"","Tipo "+f.tipo,f.und||"",f.cant===""?"":+f.cant,f.apu===""?"":+f.apu,f.frec===""?"":+f.frec,+f.anual,+f.anual/smmlv]));
+  const totRow=A.length; A.push(["TOTAL","","","","","","","",total,total/smmlv]);
+  const ws=XLSX.utils.aoa_to_sheet(A);
+  ws["!cols"]=[{wch:15},{wch:26},{wch:46},{wch:8},{wch:10},{wch:10},{wch:13},{wch:13},{wch:15},{wch:10}];
+  ws["!merges"]=[{s:{r:0,c:0},e:{r:0,c:9}},{s:{r:1,c:0},e:{r:1,c:9}},{s:{r:4,c:0},e:{r:4,c:9}}];
+  const SR=(r,c)=>XLSX.utils.encode_cell({r,c});
+  if(ws[SR(0,0)]) ws[SR(0,0)].s=titleSt;
+  if(ws[SR(4,0)]) ws[SR(4,0)].s={font:{italic:true,sz:9,color:{rgb:"9C5B00"}},alignment:{wrapText:true}};
+  // KPIs en filas 6 (Total COP / SMMLV) y 7 (Tipo 1 / Tipo 2)
+  [[6,1,money],[6,3,dec],[7,1,money],[7,3,money]].forEach(([r,c,z])=>{ const cl=ws[SR(r,c)]; if(cl){ cl.s={font:{bold:true},border:bord,alignment:{horizontal:"right"}}; cl.z=z; } });
+  [[6,0],[6,2],[7,0],[7,2]].forEach(([r,c])=>{ const cl=ws[SR(r,c)]; if(cl) cl.s={font:{bold:true}}; });
+  // header
+  for(let c=0;c<10;c++){ const cl=ws[SR(hdrRow,c)]; if(cl) cl.s=th; }
+  // data rows  (cols: 0 sis,1 act,2 desc,3 tipo,4 und,5 cant,6 apu,7 frec,8 valor,9 smmlv)
+  for(let r=dataStart;r<totRow;r++){
+    for(let c=0;c<10;c++){ const cl=ws[SR(r,c)]; if(!cl) continue; cl.s=(c>=5)?cellNum:(c===2?{...cell,alignment:{wrapText:true,vertical:"top"}}:cell); }
+    if(ws[SR(r,5)]) ws[SR(r,5)].z=cnt;      // Cantidad (entero)
+    if(ws[SR(r,6)]) ws[SR(r,6)].z=money;    // APU unitario
+    if(ws[SR(r,7)]) ws[SR(r,7)].z=freqFmt;  // Frecuencia (número, NO moneda)
+    if(ws[SR(r,8)]) ws[SR(r,8)].z=money;    // Valor anual
+    if(ws[SR(r,9)]) ws[SR(r,9)].z=dec;      // SMMLV
+  }
+  // total row
+  for(let c=0;c<10;c++){ const cl=ws[SR(totRow,c)]; if(cl) cl.s={...sysRow,alignment:{horizontal:c>=8?"right":"left"}}; }
+  ws[SR(totRow,8)].z=money; ws[SR(totRow,9)].z=dec;
+  XLSX.utils.book_append_sheet(wb,ws,"Plan");
+
+  // ---- Hoja unidades (si consolidado) ----
+  if(unidades){
+    const U=[["Unidad consolidada","Valor anual","SMMLV"]];
+    unidades.forEach(u=>U.push([u.nombre,u.total,u.total/smmlv]));
+    const wu=XLSX.utils.aoa_to_sheet(U); wu["!cols"]=[{wch:34},{wch:15},{wch:10}];
+    for(let c=0;c<3;c++) wu[SR(0,c)].s=th;
+    for(let r=1;r<U.length;r++){ wu[SR(r,0)].s=cell; wu[SR(r,1)].s=cellNum; wu[SR(r,1)].z=money; wu[SR(r,2)].s=cellNum; wu[SR(r,2)].z=dec; }
+    XLSX.utils.book_append_sheet(wb,wu,"Unidades");
+  }
+
+  // ---- Hoja DATOS (para reconsolidar, conserva estructura completa) ----
+  const D=[["NOMBRE","NIVEL","SISTEMA","SUBSISTEMA","ACTIVIDAD","DESCRIPCION","TIPO","UNIDAD","CANTIDAD","APU","FRECUENCIA","VALOR_ANUAL"]];
+  filas.forEach(f=>D.push([p.nombre,p.nivel,f.sis,f.sub||"",f.act,f.desc||"",f.tipo,f.und||"",f.cant===""?"":+f.cant,f.apu===""?"":+f.apu,f.frec===""?"":+f.frec,+f.anual]));
+  const wd=XLSX.utils.aoa_to_sheet(D); XLSX.utils.book_append_sheet(wb,wd,"DATOS");
+
+  // ---- Hoja NOTAS ----
+  const N=[["NOTAS ACLARATORIAS"],
+    ["1. Este plan es de carácter CONSOLIDADO y de REFERENCIA, no constituye un plan definitivo."],
+    ["2. Los valores dependen de las variables digitadas (precios, AIU, cantidades) y de los rendimientos de los APU."],
+    ["3. Sirve como referencia para la planeación global del portafolio; cada infraestructura debe revisarse individualmente."],
+    ["4. Los APU deben validarse con análisis de precios unitarios y valores de mercado vigentes."],
+    ["5. Valor expresado en COP y en SMMLV (salarios mínimos mensuales legales vigentes)."]];
+  const wn=XLSX.utils.aoa_to_sheet(N); wn["!cols"]=[{wch:110}]; wn[SR(0,0)].s={font:{bold:true,sz:13,color:NAVY}};
+  XLSX.utils.book_append_sheet(wb,wn,"Notas");
+
+  const safe=(p.nombre||"plan").replace(/[^a-z0-9]/gi,"_").slice(0,28);
+  XLSX.writeFile(wb,`Plan_Mantenimiento_${p.nivel}_${safe}.xlsx`);
+}
+
+/* ============================================================================ DOCUMENTO CONTEXTUAL (Word) ============================================================================ */
+function tipoInfraTxt(p){ const i=INFRAESTRUCTURAS.find(x=>x.id===p.infra); return i? i.nombre.toLowerCase() : "infraestructura"; }
+function buildContextualHTML(p){
+  const {filas,total,smmlv}=p;
+  const tipo1=filas.filter(f=>f.tipo===1).reduce((s,f)=>s+f.anual,0), tipo2=total-tipo1;
+  const tInfra=tipoInfraTxt(p);
+  const esTipo=INFRAESTRUCTURAS.find(x=>x.id===p.infra);
+  const sisTot={}; filas.forEach(f=>sisTot[f.sis]=(sisTot[f.sis]||0)+f.anual);
+  const sisPresentes=[...new Set(filas.map(f=>f.sis))];
+  let hoy=""; try{ hoy=new Date().toLocaleDateString("es-CO"); }catch(e){}
+  const css=`body{font-family:Arial,sans-serif;font-size:11pt;color:#222;line-height:1.45}
+    h1{color:#1F3864;font-size:18pt;margin-bottom:2pt} h2{color:#2E75B6;font-size:13pt;border-bottom:1px solid #D6E4F0;padding-bottom:2pt;margin-top:16pt}
+    table{border-collapse:collapse;width:100%;font-size:9.5pt;margin-top:4pt} td,th{border:1px solid #999;padding:4px 6px;vertical-align:top}
+    th{background:#1F3864;color:#fff;text-align:left} .num{text-align:right} .nota{color:#9c5b00}`;
+  let h=`<html><head><meta charset="utf-8"><title>Documento Contextual</title><style>${css}</style></head><body>`;
+  h+=`<h1>Documento Contextual — Plan de Mantenimiento</h1>`;
+  h+=`<p><b>${p.nombre}</b> &nbsp;·&nbsp; Nivel ${p.nivel} &nbsp;·&nbsp; ${esTipo?("Infraestructura "+tInfra):"Portafolio consolidado"} &nbsp;·&nbsp; ${hoy}</p>`;
+  h+=`<h2>1. Introducción y justificación</h2>
+   <p>La gestión de un portafolio de ${tInfra} requiere garantizar la operación continua y segura de sus instalaciones. El paso del tiempo, el uso y la falta de mantenimiento generan deterioro que afecta la calidad del servicio y puede convertirse en un riesgo para los usuarios. Atender la infraestructura solo cuando alcanza un estado de deterioro avanzado (mantenimiento correctivo) resulta más costoso y peligroso.</p>
+   <p>Por ello, este plan define las actividades de mantenimiento recurrente, predictivo y preventivo necesarias para conservar la infraestructura, prolongar su vida útil y optimizar los recursos disponibles, asignando responsables y estimando los costos requeridos.</p>`;
+  h+=`<h2>2. Definiciones</h2><p>Tipos de mantenimiento (referencia: Manual de Mantenimiento del Ministerio de Educación Nacional, aplicable como marco metodológico a portafolios de infraestructura):</p><table><tr><th style="width:27%">Tipo</th><th>Definición</th></tr>`;
+  DEFINICIONES.forEach(d=>h+=`<tr><td><b>${d[0]}</b></td><td>${d[1]}</td></tr>`); h+=`</table>`;
+  h+=`<h2>3. Alcance y exclusiones</h2><p>${EXCLUSIONES}</p>`;
+  h+=`<h2>4. Sistemas considerados</h2><table><tr><th style="width:27%">Sistema</th><th>Descripción</th></tr>`;
+  sisPresentes.forEach(s=>h+=`<tr><td><b>${s}</b></td><td>${SISTEMA_DESC[s]||""}</td></tr>`); h+=`</table>`;
+  h+=`<h2>5. Intervenciones de mantenimiento</h2><p>Para cada sistema se definen las actividades a ejecutar y su descripción técnica, de manera que la entidad o el administrador identifiquen claramente qué deben contratar.</p>
+   <table><tr><th style="width:14%">Sistema</th><th style="width:22%">Actividad</th><th>Descripción de la intervención</th><th style="width:9%">Responsable</th></tr>`;
+  const ordA=[...filas].sort((a,b)=> a.sis===b.sis?0:(sisTot[b.sis]-sisTot[a.sis]));
+  ordA.forEach(f=>h+=`<tr><td>${f.sis}</td><td>${f.act}</td><td>${f.desc||""}</td><td>Tipo ${f.tipo}</td></tr>`); h+=`</table>`;
+  h+=`<h2>6. Competencias</h2><p>${COMPETENCIAS}</p>`;
+  h+=`<h2>7. Resultados del plan</h2>
+   <p>Presupuesto anual estimado: <b>${fmt(total)}</b> (${fmtN(total/smmlv,1)} SMMLV). Distribución por responsable: Tipo 1 (administración) ${fmt(tipo1)} &nbsp;·&nbsp; Tipo 2 (entidad) ${fmt(tipo2)}.</p>
+   <table><tr><th>Sistema</th><th class="num">Valor anual</th><th class="num">%</th></tr>`;
+  Object.entries(sisTot).sort((a,b)=>b[1]-a[1]).forEach(([s,v])=>h+=`<tr><td>${s}</td><td class="num">${fmt(v)}</td><td class="num">${(v/total*100).toFixed(1)}%</td></tr>`);
+  h+=`<tr><td><b>TOTAL</b></td><td class="num"><b>${fmt(total)}</b></td><td class="num">100%</td></tr></table>`;
+  h+=`<h2>8. Observaciones y exclusiones</h2><ol>`;
+  OBSERVACIONES.forEach(o=>h+=`<li class="nota">${o}</li>`); h+=`<li class="nota">${EXCLUSIONES}</li></ol>`;
+  h+=`</body></html>`;
+  return h;
+}
+function exportDoc(){
+  const p=window._plan; if(!p){ alert("Genere primero un plan."); return; }
+  const blob=new Blob(['﻿'+buildContextualHTML(p)],{type:"application/msword"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
+  const safe=(p.nombre||"plan").replace(/[^a-z0-9]/gi,"_").slice(0,28);
+  a.download="Documento_Contextual_"+p.nivel+"_"+safe+".doc"; a.click();
+}
+
+initForm();
+</script>
+</body>
+</html>
